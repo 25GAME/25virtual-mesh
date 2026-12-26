@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>25Live - 1枚絵WebGL 2.5Dメッシュ変形スタジオ</title>
+  <title>25バーチャルメッシュ - 1枚絵WebGL 2.5Dアバタースタジオ</title>
   <style>
     :root {
       --bg: #11111b;
@@ -26,13 +26,13 @@
     #topbar {
       height: 48px; background: var(--panel); border-bottom: 1px solid var(--border);
       display: flex; align-items: center; justify-content: space-between;
-      padding: 0 12px; gap: 8px; z-index: 30;
+      padding: 0 54px 0 12px; gap: 6px; z-index: 30;
     }
-    .brand { font-weight: 800; font-size: 14px; color: var(--yellow); letter-spacing: 0.5px; }
-    .top-actions { display: flex; gap: 6px; align-items: center; }
+    .brand { font-weight: 800; font-size: 14px; color: var(--yellow); letter-spacing: 0.5px; white-space: nowrap; }
+    .top-actions { display: flex; gap: 5px; align-items: center; overflow-x: auto; }
     .btn {
-      padding: 7px 12px; font-size: 12px; font-weight: 700; border: none;
-      border-radius: 7px; cursor: pointer; background: #313244; color: #fff;
+      padding: 7px 11px; font-size: 11.5px; font-weight: 700; border: none;
+      border-radius: 7px; cursor: pointer; background: #313244; color: #fff; white-space: nowrap;
     }
     .btn.primary { background: var(--accent); color: #11111b; }
     .btn.green { background: var(--green); color: #11111b; }
@@ -40,6 +40,55 @@
     .btn.red { background: var(--red); color: #11111b; }
     .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
+    #menu-trigger {
+      position: fixed; top: 4px; right: 10px; width: 40px; height: 40px;
+      background: rgba(49, 50, 68, 0.95); border: 1px solid #585b70;
+      border-radius: 8px; color: #fff; font-size: 20px; font-weight: bold;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; z-index: 50; box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    }
+    #menu-drawer {
+      position: fixed; top: 50px; right: 10px; width: 210px;
+      background: rgba(24, 24, 37, 0.98); border: 1px solid #45475a;
+      border-radius: 10px; padding: 6px; display: none; flex-direction: column;
+      gap: 2px; z-index: 55; box-shadow: 0 8px 24px rgba(0,0,0,0.65);
+    }
+    .menu-item {
+      padding: 10px 14px; background: transparent; border: none; border-radius: 6px;
+      color: #cdd6f4; font-size: 13px; font-weight: 600; text-align: left;
+      cursor: pointer;
+    }
+    .menu-item:hover { background: #313244; color: #fff; }
+
+    #info-modal-bg {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.78);
+      display: none; align-items: center; justify-content: center; z-index: 70; padding: 16px;
+    }
+    #info-modal {
+      width: min(540px, 94vw); max-height: 85vh; background: #1e1e2e;
+      border: 1px solid #585b70; border-radius: 12px; padding: 18px;
+      display: flex; flex-direction: column; box-shadow: 0 12px 32px rgba(0,0,0,0.75);
+    }
+    #info-modal-head {
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid #313244; padding-bottom: 10px; margin-bottom: 12px;
+    }
+    #info-modal-title { margin: 0; font-size: 16px; color: #f9e2af; font-weight: bold; }
+    #info-modal-body {
+      overflow-y: auto; font-size: 13px; line-height: 1.75; color: #cdd6f4; padding-right: 6px;
+    }
+    #info-modal-body h4 {
+      margin: 16px 0 6px; color: #89b4fa; font-size: 13.5px;
+      border-left: 3px solid #89b4fa; padding-left: 8px;
+    }
+    #info-modal-body p { margin: 0 0 8px; }
+    #info-modal-body ul { margin: 4px 0 10px; padding-left: 20px; }
+    #info-modal-body li { margin-bottom: 4px; }
+    .form-link-btn {
+      display: block; width: 100%; text-align: center; padding: 11px 14px;
+      margin: 10px 0; background: #89b4fa; color: #1e1e2e; font-weight: bold;
+      text-decoration: none; border-radius: 8px; font-size: 13px;
+    }
     #main-wrap { flex: 1; display: flex; overflow: hidden; position: relative; }
     #stage-area {
       flex: 1; position: relative; display: flex; align-items: center; justify-content: center;
@@ -57,9 +106,7 @@
       width: 100%; height: 100%; display: block;
       filter: drop-shadow(0 12px 28px rgba(0,0,0,0.5));
     }
-    #anchor-layer {
-      position: absolute; inset: 0; pointer-events: none;
-    }
+    #anchor-layer { position: absolute; inset: 0; pointer-events: none; }
     .anchor-pin {
       position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px;
       border-radius: 50%; border: 2px solid #fff;
@@ -75,7 +122,7 @@
     #pin-mouth { background: var(--pink); }
 
     #side-panel {
-      width: min(300px, 44vw); background: var(--panel); border-left: 1px solid var(--border);
+      width: min(305px, 44vw); background: var(--panel); border-left: 1px solid var(--border);
       padding: 12px; display: flex; flex-direction: column; gap: 10px;
       overflow-y: auto; font-size: 12px;
     }
@@ -85,9 +132,9 @@
     }
     .box-title { font-weight: 700; color: var(--yellow); font-size: 12px; margin-bottom: 2px; }
     .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .row input[type="range"] { flex: 1; max-width: 120px; }
+    .row input[type="range"] { flex: 1; max-width: 115px; }
     .badge {
-      font-size: 11px; padding: 4px 8px; border-radius: 6px;
+      font-size: 11px; padding: 5px 8px; border-radius: 6px;
       background: #313244; color: var(--green); text-align: center; font-weight: 600;
     }
     .badge.off { color: var(--red); }
@@ -100,11 +147,29 @@
   </style>
 </head>
 <body>
+  <button id="menu-trigger" title="メニュー">≡</button>
+  <div id="menu-drawer">
+    <button class="menu-item" data-doc="guide">使い方・操作ガイド</button>
+    <button class="menu-item" data-doc="terms">利用規約</button>
+    <button class="menu-item" data-doc="privacy">プライバシーポリシー</button>
+    <button class="menu-item" data-doc="contact">お問い合わせ</button>
+  </div>
+
+  <div id="info-modal-bg">
+    <div id="info-modal">
+      <div id="info-modal-head">
+        <h3 id="info-modal-title">タイトル</h3>
+        <button id="close-info-btn" class="btn red" style="padding:4px 10px;">閉じる</button>
+      </div>
+      <div id="info-modal-body"></div>
+    </div>
+  </div>
+
   <div id="topbar">
-    <div class="brand">25Live 2.5D Mesh Engine</div>
+    <div class="brand">25Live 2.5D</div>
     <div class="top-actions">
-      <button id="btn-load-img" class="btn yellow">1枚絵を読込</button>
-      <button id="btn-export-cfg" class="btn">設定保存(JSON)</button>
+      <button id="btn-load-img" class="btn yellow">画像読込</button>
+      <button id="btn-export-cfg" class="btn">設定保存</button>
       <button id="btn-reset-pose" class="btn">正面リセット</button>
       <button id="btn-cam-toggle" class="btn primary" disabled>AI準備中...</button>
       <input type="file" id="img-input" accept="image/*,.json" multiple style="display:none">
@@ -183,9 +248,113 @@
     const gHost = "storage." + "googleapis.com";
     const gPath = "/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
     const MODEL_URL = h + gHost + gPath;
+    const FORM_FULL_URL = "https://" + "forms." + "gle/" + "aA5KUWLsi1xDkJMn6";
+
+    const DOCS = {
+      guide: {
+        title: "使い方・操作ガイド",
+        html: `
+          <h4>1. 1枚絵からのリアルタイム2.5D化</h4>
+          <p>「画像読込」ボタンから任意のイラスト画像（PNG / JPG / WebP等）を1枚選択すると、自動的に32×32のWebGLメッシュが生成されます。</p>
+          <h4>2. アンカーピンの位置合わせ</h4>
+          <ul>
+            <li>画面上の<b>「顔」「左目」「右目」「口」</b>のピンをドラッグして、イラストのパーツ位置に重ねてください。</li>
+            <li>ピンを合わせ終わったら「ピンを表示」のチェックを外すと、すっきりした配信画面になります。</li>
+            <li>「設定保存」を押すと現在のピン配置をJSON形式で保存でき、次回は画像と一緒に読み込むだけで再現できます。</li>
+          </ul>
+          <h4>3. トラッキング調整・OBS連携</h4>
+          <p>「緑背景(OBS用)」に切り替えて画面キャプチャ＋クロマキー合成を行うことで、配信ソフトにそのまま乗せることができます。</p>
+        `
+      },
+      terms: {
+        title: "利用規約（25Live 2.5D Engine）",
+        html: `
+          <h4>第1条（適用範囲と同意）</h4>
+          <p>本規約は、Webアプリケーション「25Live 2.5D」（以下「本サービス」）の利用に関する一切の条件を定めるものです。ユーザーは本サービスを利用した時点で、本規約のすべての内容に同意したものとみなされます。</p>
+          <h4>第2条（知的財産権および読み込み素材の責任）</h4>
+          <p>本サービスのプログラム、WebGLシェーダー構造、標準サンプルデータに関する権利は運営者に帰属します。ユーザーが本サービスに読み込む画像データについては、ユーザー自身が著作権または正当な利用許諾を有していることを保証するものとし、第三者の権利を侵害する素材の無断使用を禁止します。</p>
+          <h4>第3条（実況・配信・動画投稿および収益化）</h4>
+          <ul>
+            <li>本サービスを使用したライブ配信・動画投稿・SNSへの画像投稿は、収益化を含め個人・法人問わず自由に行っていただけます（事前連絡不要）。</li>
+            <li>配信や動画の公開時は、概要欄等に本サービスのURLを記載してください。</li>
+            <li>法令違反、公序良俗に反する活動、または第三者の権利や名誉を毀損する態様での利用は禁止します。</li>
+          </ul>
+          <h4>第4条（禁止事項）</h4>
+          <ul>
+            <li>本サービスのシステムに対する不正アクセスや妨害行為</li>
+            <li>他者の顔映像やイラストを無断で悪用・なりすましに利用する行為</li>
+          </ul>
+          <h4>第5条（外部ライブラリの利用）</h4>
+          <p>本サービスは顔特徴点の検出のためにオープンソースの顔認識ライブラリ（MediaPipe）を利用しています。ユーザーは各提供元のライセンス条件を遵守するものとします。</p>
+          <h4>第6条（免責事項）</h4>
+          <p>本サービスは現状有姿で提供されるものであり、動作の完全性や特定環境での適合性を保証しません。本サービスの利用または利用不能により生じた損害（配信トラブル、データの消失、端末の負荷等を含む）について、運営者は一切の責任を負いません。</p>
+          <h4>第7条（規約および仕様の変更）</h4>
+          <p>運営者は事前の予告なく本サービスの機能変更・提供終了・本規約の改定を行うことができるものとします。</p>
+        `
+      },
+      privacy: {
+        title: "プライバシーポリシー",
+        html: `
+          <h4>第1条（カメラ映像の完全ローカル処理）</h4>
+          <p>本サービスは顔の向き・まばたき・口の動きを検出するためにお使いの端末のカメラを使用しますが、<b>取得されたカメラ映像および解析された顔ランドマークデータはすべてお使いの端末（ブラウザのメモリ）内のみでリアルタイム処理されます。</b></p>
+          <h4>第2条（外部サーバーへの送信・保存の不存在）</h4>
+          <p>カメラ映像、生体特徴データ、およびユーザーが読み込んだ画像ファイルが、運営者のサーバーや外部の第三者サーバーへ送信・保存・収集されることは一切ありません。</p>
+          <h4>第3条（外部CDNからのプログラム取得について）</h4>
+          <p>本サービスは起動時に顔認識AIのプログラムおよび学習済みモデルデータ（約4MB）を外部CDNから1回のみダウンロードします。これはプログラム本体を読み込むための通信であり、ユーザーのカメラ映像や個人情報が外部へ送信されることはありません。</p>
+          <h4>第4条（カメラデバイスの物理停止制御）</h4>
+          <p>プライバシー保護のため、以下の状態においてはカメラデバイスへのアクセスストリーム自体をプログラム上で即座に切断（ハードウェア停止）します。</p>
+          <ul>
+            <li>「カメラ停止」ボタンを押して停止している間</li>
+            <li>「画像読込」ダイアログを開いてファイルを選択している間</li>
+          </ul>
+          <h4>第5条（ポリシーの改定）</h4>
+          <p>本ポリシーは機能改善や法令改正に伴い改定されることがあります。改定後は本サービス上に表示された時点から効力を生じます。</p>
+        `
+      },
+      contact: {
+        title: "お問い合わせ",
+        html: `
+          <p>バグ報告、ご感想、実況・配信に関するお問い合わせは、以下の公式Googleフォームよりお送りください。</p>
+          <a class="form-link-btn" href="#" target="_blank" rel="noopener noreferrer">25SERIES お問い合わせフォームを開く</a>
+          <h4>お問い合わせの注意事項</h4>
+          <ul>
+            <li>個人で制作・運営しているため、返信までにお時間をいただく場合や、すべてのお問い合わせに返信できない場合がございます。</li>
+            <li>不具合報告の際は、ご利用の端末名・ブラウザ名・発生状況をお知らせいただけますと幸いです。</li>
+          </ul>
+        `
+      }
+    };
+
+    const menuTrigger = document.getElementById("menu-trigger");
+    const menuDrawer = document.getElementById("menu-drawer");
+    const infoModalBg = document.getElementById("info-modal-bg");
+    const infoModalTitle = document.getElementById("info-modal-title");
+    const infoModalBody = document.getElementById("info-modal-body");
+
+    menuTrigger.addEventListener("click", (e) => {
+      e.stopPropagation();
+      menuDrawer.style.display = menuDrawer.style.display === "flex" ? "none" : "flex";
+    });
+    document.addEventListener("click", (e) => {
+      if (!menuDrawer.contains(e.target) && e.target !== menuTrigger) menuDrawer.style.display = "none";
+    });
+    document.querySelectorAll(".menu-item").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const doc = DOCS[btn.dataset.doc];
+        if (doc) {
+          infoModalTitle.textContent = doc.title;
+          infoModalBody.innerHTML = doc.html;
+          const linkEl = infoModalBody.querySelector(".form-link-btn");
+          if (linkEl) linkEl.href = FORM_FULL_URL;
+          infoModalBg.style.display = "flex";
+        }
+        menuDrawer.style.display = "none";
+      });
+    });
+    document.getElementById("close-info-btn").addEventListener("click", () => infoModalBg.style.display = "none");
+    infoModalBg.addEventListener("click", (e) => { if (e.target === infoModalBg) infoModalBg.style.display = "none"; });
 
     const { FaceLandmarker, FilesetResolver } = await import(MP_BASE + "/+esm");
-
     const glCanvas = document.getElementById("gl-canvas");
     const gl = glCanvas.getContext("webgl", { alpha: true, premultipliedAlpha: false, antialias: true });
 
@@ -228,7 +397,6 @@
     const aUvLoc = gl.getAttribLocation(prog, "a_uv");
     const uWireLoc = gl.getUniformLocation(prog, "u_wire");
 
-    // 32x32グリッドのメッシュ頂点とインデックスを構築
     const GRID = 32;
     const VERTS_COUNT = (GRID + 1) * (GRID + 1);
     const basePositions = new Float32Array(VERTS_COUNT * 2);
@@ -285,26 +453,22 @@
 
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    // 起動直後に試せる高精細イラスト風サンプル画像を自動生成してテクスチャ登録
+
     function createInitialCharacterTexture() {
       const c = document.createElement("canvas");
       c.width = 768; c.height = 768;
       const ctx = c.getContext("2d");
 
-      // 後ろ髪
       ctx.fillStyle = "#4a3b4c";
       ctx.beginPath(); ctx.ellipse(384, 380, 210, 250, 0, 0, Math.PI * 2); ctx.fill();
 
-      // 体・服
       ctx.fillStyle = "#89b4fa";
       ctx.beginPath(); ctx.ellipse(384, 690, 190, 120, 0, Math.PI, 0); ctx.fill();
       ctx.fillStyle = "#ffe4d1";
       ctx.fillRect(344, 520, 80, 90);
 
-      // 顔の輪郭
       ctx.beginPath(); ctx.ellipse(384, 370, 145, 160, 0, 0, Math.PI * 2); ctx.fill();
 
-      // 両目（アンカー初期位置: 右目=0.41, 左目=0.59, Y=0.46）
       const drawEye = (cx, cy) => {
         ctx.fillStyle = "#ffffff";
         ctx.beginPath(); ctx.ellipse(cx, cy, 32, 26, 0, 0, Math.PI * 2); ctx.fill();
@@ -317,14 +481,12 @@
         ctx.strokeStyle = "#2b1414"; ctx.lineWidth = 7;
         ctx.beginPath(); ctx.arc(cx, cy + 2, 33, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
       };
-      drawEye(315, 353); // 右目 (u=0.41, v=0.46)
-      drawEye(453, 353); // 左目 (u=0.59, v=0.46)
+      drawEye(315, 353);
+      drawEye(453, 353);
 
-      // 口（アンカー初期位置: u=0.50, v=0.58）
       ctx.fillStyle = "#d95b6c";
       ctx.beginPath(); ctx.ellipse(384, 445, 22, 12, 0, 0, Math.PI * 2); ctx.fill();
 
-      // 前髪
       ctx.fillStyle = "#5c4a5e";
       ctx.beginPath();
       ctx.moveTo(220, 340);
@@ -344,7 +506,6 @@
       glCanvas.height = h;
       gl.viewport(0, 0, w, h);
 
-      // アスペクト比を維持してglBoxのサイズを調整
       const box = document.getElementById("gl-box");
       const ratio = w / h;
       if (ratio >= 1) {
@@ -359,7 +520,6 @@
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, imgOrCanvas);
     }
 
-    // アンカー座標（0.0〜1.0の正規化UV座標）
     const anchors = {
       head:  { u: 0.50, v: 0.48, el: document.getElementById("pin-head") },
       eyeR:  { u: 0.41, v: 0.46, el: document.getElementById("pin-eyeR") },
@@ -376,7 +536,6 @@
     }
     syncPinElements();
 
-    // アンカーピンのドラッグ操作
     let draggingKey = null;
     const anchorLayer = document.getElementById("anchor-layer");
     for (const [key, a] of Object.entries(anchors)) {
@@ -395,30 +554,74 @@
       a.el.addEventListener("pointerup", () => { draggingKey = null; });
     }
 
-    // 1枚絵または設定JSONの読み込み
+    const video = document.getElementById("webcam");
+    const camStatus = document.getElementById("cam-status");
+    const camToggleBtn = document.getElementById("btn-cam-toggle");
+    let faceLandmarker = null, stream = null, isCamOn = false, isUserPaused = false, isFilePicking = false, lastVidTime = -1;
+
+    function stopCamera(reason = "カメラ停止中（プライバシー保護）") {
+      if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+      video.srcObject = null;
+      isCamOn = false;
+      camStatus.textContent = reason;
+      camStatus.classList.add("off");
+      camToggleBtn.textContent = "カメラ開始";
+    }
+
+    async function startCamera() {
+      if (isCamOn || isUserPaused || isFilePicking) return;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: 240, height: 180 } });
+        if (isUserPaused || isFilePicking) { stream.getTracks().forEach(t => t.stop()); return; }
+        video.srcObject = stream;
+        await new Promise(r => { video.onloadeddata = r; });
+        isCamOn = true;
+        camStatus.textContent = "WebGLトラッキング稼働中（完全ローカル処理）";
+        camStatus.classList.remove("off");
+        camToggleBtn.textContent = "カメラ停止";
+        requestAnimationFrame(trackLoop);
+      } catch (e) {
+        camStatus.textContent = "カメラ未接続: " + e.message;
+        camStatus.classList.add("off");
+      }
+    }
+
     const imgInput = document.getElementById("img-input");
-    document.getElementById("btn-load-img").addEventListener("click", () => { imgInput.value = ""; imgInput.click(); });
+    document.getElementById("btn-load-img").addEventListener("click", () => {
+      isFilePicking = true;
+      stopCamera("カメラ完全停止中（ファイル選択中）");
+      imgInput.value = "";
+      imgInput.click();
+    });
+    imgInput.addEventListener("cancel", async () => {
+      isFilePicking = false;
+      await startCamera();
+    });
     imgInput.addEventListener("change", async (e) => {
-      const files = Array.from(e.target.files || []);
-      for (const file of files) {
-        if (/\.json$/i.test(file.name)) {
-          const cfg = JSON.parse(await file.text());
-          if (cfg.anchors) {
-            for (const k of ["head", "eyeR", "eyeL", "mouth"]) {
-              if (cfg.anchors[k]) { anchors[k].u = cfg.anchors[k].u; anchors[k].v = cfg.anchors[k].v; }
+      try {
+        const files = Array.from(e.target.files || []);
+        for (const file of files) {
+          if (/\.json$/i.test(file.name)) {
+            const cfg = JSON.parse(await file.text());
+            if (cfg.anchors) {
+              for (const k of ["head", "eyeR", "eyeL", "mouth"]) {
+                if (cfg.anchors[k]) { anchors[k].u = cfg.anchors[k].u; anchors[k].v = cfg.anchors[k].v; }
+              }
+              syncPinElements();
             }
-            syncPinElements();
+          } else if (file.type.startsWith("image/")) {
+            const url = URL.createObjectURL(file);
+            const img = new Image(); img.src = url;
+            await img.decode();
+            uploadTextureFromSource(img);
           }
-        } else if (file.type.startsWith("image/")) {
-          const url = URL.createObjectURL(file);
-          const img = new Image(); img.src = url;
-          await img.decode();
-          uploadTextureFromSource(img);
         }
+      } finally {
+        isFilePicking = false;
+        await startCamera();
       }
     });
 
-    // 現在のアンカー・パラメータ設定をJSON書き出し
     document.getElementById("btn-export-cfg").addEventListener("click", () => {
       const data = {
         version: "25Live-1.0",
@@ -432,6 +635,7 @@
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "25live_rig.json"; a.click();
     });
+
     const optRadius = document.getElementById("opt-radius");
     const optDepth = document.getElementById("opt-depth");
     const optBlink = document.getElementById("opt-blink");
@@ -451,7 +655,6 @@
     document.getElementById("btn-bg-dark").addEventListener("click", () => stageArea.classList.remove("chroma"));
     document.getElementById("btn-bg-green").addEventListener("click", () => stageArea.classList.add("chroma"));
 
-    // リアルタイム2.5Dメッシュ頂点変形アルゴリズム
     let curYaw = 0, curPitch = 0, curRoll = 0;
     let curBlinkL = 0, curBlinkR = 0, curMouthOpen = 0;
     let swayX = 0, swayVelX = 0, breathPhase = 0;
@@ -464,7 +667,6 @@
       const partRad = parseFloat(optRadius.value);
       const partRadSq = partRad * partRad;
 
-      // 髪の物理バネ演算（Spring Physics）
       const targetSway = -curYaw * 0.14 * swayGain;
       const force = (targetSway - swayX) * 0.12;
       swayVelX = (swayVelX + force) * 0.80;
@@ -482,14 +684,10 @@
       const mx = anchors.mouth.u * 2 - 1;
       const my = 1 - anchors.mouth.v * 2;
 
-      const cosR = Math.cos(curRoll);
-      const sinR = Math.sin(curRoll);
-
       for (let i = 0; i < basePositions.length; i += 2) {
         let bx = basePositions[i];
         let by = basePositions[i + 1];
 
-        // 1. 顔中心からの距離に応じた立体球面デフォーマ（擬似3D回転）
         const dxH = bx - hx;
         const dyH = by - hy;
         const distHSq = dxH * dxH + dyH * dyH;
@@ -498,7 +696,6 @@
         let x = bx + curYaw * 0.16 * depthGain * headWeight;
         let y = by - curPitch * 0.16 * depthGain * headWeight;
 
-        // 2. 右目まばたき変形（上下の頂点を目の中央ラインへ引き寄せる）
         const dxER = bx - erx;
         const dyER = by - ery;
         const dERSq = dxER * dxER + dyER * dyER;
@@ -507,7 +704,6 @@
           y -= dyER * Math.min(0.88, curBlinkR * 0.72 * blinkGain) * wER;
         }
 
-        // 3. 左目まばたき変形
         const dxEL = bx - elx;
         const dyEL = by - ely;
         const dELSq = dxEL * dxEL + dyEL * dyEL;
@@ -516,7 +712,6 @@
           y -= dyEL * Math.min(0.88, curBlinkL * 0.72 * blinkGain) * wEL;
         }
 
-        // 4. 口パク変形（口の下側〜アゴのメッシュを下方向へストレッチ）
         const dxM = bx - mx;
         const dyM = by - my;
         const dMSq = dxM * dxM + dyM * dyM;
@@ -525,14 +720,13 @@
           y -= curMouthOpen * 0.085 * mouthGain * wM;
         }
 
-        // 5. 髪の毛・輪郭外周の物理バネ揺れ＆呼吸
         const outerWeight = Math.min(1.0, Math.sqrt(distHSq) * 0.9);
         x += swayX * outerWeight;
         y += breathY * (1.0 - Math.max(0, by) * 0.5);
 
-        // 6. 首かしげ（Roll回転・下半身は固定して上半身〜頭が傾く）
+        // 首かしげ（Roll回転）：鏡面一致のためマイナス符号を適用
         const upperBodyWeight = Math.max(0, Math.min(1, (by + 0.85) / 1.35));
-        const angle = curRoll * upperBodyWeight;
+        const angle = -curRoll * upperBodyWeight;
         const c = Math.cos(angle);
         const s = Math.sin(angle);
         const rx = x - hx;
@@ -565,47 +759,25 @@
       requestAnimationFrame(renderGL);
     }
 
-    // カメラ＆MediaPipe顔認識ループ
-    const video = document.getElementById("webcam");
-    const camStatus = document.getElementById("cam-status");
-    const camToggleBtn = document.getElementById("btn-cam-toggle");
-    let faceLandmarker = null, stream = null, isCamOn = false, lastVidTime = -1;
-    let rawYaw = 0, rawPitch = 0, rawRoll = 0, offYaw = 0, offPitch = 0, offRoll = 0;
+        let rawYaw = 0, rawPitch = 0, rawRoll = 0, offYaw = 0, offPitch = 0, offRoll = 0;
     let targetYaw = 0, targetPitch = 0, targetRoll = 0, targetBlinkL = 0, targetBlinkR = 0, targetMouth = 0;
 
-    function stopCamera() {
-      if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
-      video.srcObject = null;
-      isCamOn = false;
-      camStatus.textContent = "カメラ停止中（プライバシー保護）";
-      camStatus.classList.add("off");
-      camToggleBtn.textContent = "カメラ開始";
-    }
-
-    async function startCamera() {
-      if (isCamOn) return;
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: 240, height: 180 } });
-        video.srcObject = stream;
-        await new Promise(r => { video.onloadeddata = r; });
-        isCamOn = true;
-        camStatus.textContent = "WebGLトラッキング稼働中（完全ローカル処理）";
-        camStatus.classList.remove("off");
-        camToggleBtn.textContent = "カメラ停止";
-        requestAnimationFrame(trackLoop);
-      } catch (e) {
-        camStatus.textContent = "カメラ未接続: " + e.message;
-        camStatus.classList.add("off");
+    camToggleBtn.addEventListener("click", async () => {
+      if (isCamOn) {
+        isUserPaused = true;
+        stopCamera("カメラ停止中（プライバシー保護）");
+      } else {
+        isUserPaused = false;
+        await startCamera();
       }
-    }
+    });
 
-    camToggleBtn.addEventListener("click", () => isCamOn ? stopCamera() : startCamera());
     document.getElementById("btn-reset-pose").addEventListener("click", () => {
       offYaw = rawYaw; offPitch = rawPitch; offRoll = rawRoll;
     });
 
     function trackLoop() {
-      if (!isCamOn) return;
+      if (!isCamOn || isUserPaused || isFilePicking) return;
       if (faceLandmarker && video.currentTime !== lastVidTime) {
         lastVidTime = video.currentTime;
         const res = faceLandmarker.detectForVideo(video, performance.now());
@@ -625,7 +797,8 @@
 
           rawYaw = (midX - nose.x) * 3.8;
           rawPitch = ((nose.y - midY) / faceH - 0.42) * 2.8;
-          rawRoll = -Math.atan2(pR.y - pL.y, pR.x - pL.x);
+          // カメラに向かって右に傾いたら画面も右に傾くよう符号を調整
+          rawRoll = Math.atan2(pR.y - pL.y, pR.x - pL.x);
 
           targetYaw = Math.max(-1, Math.min(1, rawYaw - offYaw));
           targetPitch = Math.max(-1, Math.min(1, rawPitch - offPitch));
