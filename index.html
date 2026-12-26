@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>25バーチャルメッシュ - 1枚絵WebGL 2.5Dアバタースタジオ</title>
+  <title>25バーチャルメッシュ (25VirtualMesh)</title>
   <style>
     :root {
       --bg: #11111b;
@@ -28,10 +28,10 @@
       display: flex; align-items: center; justify-content: space-between;
       padding: 0 54px 0 12px; gap: 6px; z-index: 30;
     }
-    .brand { font-weight: 800; font-size: 14px; color: var(--yellow); letter-spacing: 0.5px; white-space: nowrap; }
+    .brand { font-weight: 800; font-size: 13.5px; color: var(--yellow); letter-spacing: 0.3px; white-space: nowrap; }
     .top-actions { display: flex; gap: 5px; align-items: center; overflow-x: auto; }
     .btn {
-      padding: 7px 11px; font-size: 11.5px; font-weight: 700; border: none;
+      padding: 6px 10px; font-size: 11px; font-weight: 700; border: none;
       border-radius: 7px; cursor: pointer; background: #313244; color: #fff; white-space: nowrap;
     }
     .btn.primary { background: var(--accent); color: #11111b; }
@@ -48,7 +48,7 @@
       cursor: pointer; z-index: 50; box-shadow: 0 4px 12px rgba(0,0,0,0.4);
     }
     #menu-drawer {
-      position: fixed; top: 50px; right: 10px; width: 210px;
+      position: fixed; top: 50px; right: 10px; width: 220px;
       background: rgba(24, 24, 37, 0.98); border: 1px solid #45475a;
       border-radius: 10px; padding: 6px; display: none; flex-direction: column;
       gap: 2px; z-index: 55; box-shadow: 0 8px 24px rgba(0,0,0,0.65);
@@ -89,6 +89,7 @@
       margin: 10px 0; background: #89b4fa; color: #1e1e2e; font-weight: bold;
       text-decoration: none; border-radius: 8px; font-size: 13px;
     }
+
     #main-wrap { flex: 1; display: flex; overflow: hidden; position: relative; }
     #stage-area {
       flex: 1; position: relative; display: flex; align-items: center; justify-content: center;
@@ -98,8 +99,12 @@
       overflow: hidden; touch-action: none;
     }
     #stage-area.chroma { background: #00ff00; background-image: none; }
+    #zoom-container {
+      position: relative; transform-origin: center center;
+      display: flex; align-items: center; justify-content: center;
+    }
     #gl-box {
-      position: relative; width: min(520px, 90vw); height: min(520px, 72vh);
+      position: relative; width: min(520px, 88vw); height: min(520px, 70vh);
       display: flex; align-items: center; justify-content: center;
     }
     #gl-canvas {
@@ -107,49 +112,81 @@
       filter: drop-shadow(0 12px 28px rgba(0,0,0,0.5));
     }
     #anchor-layer { position: absolute; inset: 0; pointer-events: none; }
-    .anchor-pin {
-      position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px;
-      border-radius: 50%; border: 2px solid #fff;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 10px; font-weight: 800; color: #11111b;
-      cursor: grab; pointer-events: auto; box-shadow: 0 3px 10px rgba(0,0,0,0.6);
-      touch-action: none;
+    .rig-pin {
+      position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px;
+      border-radius: 50%; border: 1.5px solid #fff;
+      cursor: grab; pointer-events: auto; box-shadow: 0 2px 6px rgba(0,0,0,0.85);
+      touch-action: none; transition: transform 0.08s;
     }
-    .anchor-pin:active { cursor: grabbing; transform: scale(1.15); }
-    #pin-head { background: var(--yellow); }
-    #pin-eyeL { background: var(--accent); }
-    #pin-eyeR { background: var(--accent); }
-    #pin-mouth { background: var(--pink); }
+    .rig-pin::after {
+      content: ""; position: absolute; inset: 4px; background: #11111b; border-radius: 50%;
+    }
+    .rig-pin.active {
+      transform: scale(1.45); border-color: #f9e2af; z-index: 20;
+      box-shadow: 0 0 0 3px rgba(249, 226, 175, 0.45);
+    }
+    .rig-pin-label {
+      position: absolute; top: -15px; left: 50%; transform: translateX(-50%);
+      background: rgba(17, 17, 27, 0.85); color: #fff; font-size: 9px;
+      padding: 1px 4px; border-radius: 3px; white-space: nowrap; pointer-events: none;
+    }
+    .p-head { background: #f9e2af; }
+    .p-brow { background: #cba6f7; }
+    .p-eyeL { background: #89b4fa; }
+    .p-eyeR { background: #74c7ec; }
+    .p-mouth { background: #f5c2e7; }
+
+    /* ドラッグ中の精密拡大鏡（ルーペ） */
+    #loupe {
+      position: fixed; top: 58px; left: 12px; width: 128px; height: 128px;
+      border-radius: 50%; border: 2px solid var(--yellow);
+      background: #11111b; overflow: hidden; display: none; z-index: 45;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.75); pointer-events: none;
+    }
+    #loupe canvas { width: 100%; height: 100%; display: block; }
+    #loupe-cross {
+      position: absolute; inset: 0; pointer-events: none;
+      background:
+        linear-gradient(to right, transparent 49.2%, rgba(243,139,168,0.8) 49.2%, rgba(243,139,168,0.8) 50.8%, transparent 50.8%),
+        linear-gradient(to bottom, transparent 49.2%, rgba(243,139,168,0.8) 49.2%, rgba(243,139,168,0.8) 50.8%, transparent 50.8%);
+    }
 
     #side-panel {
-      width: min(305px, 44vw); background: var(--panel); border-left: 1px solid var(--border);
-      padding: 12px; display: flex; flex-direction: column; gap: 10px;
-      overflow-y: auto; font-size: 12px;
+      width: min(325px, 46vw); background: var(--panel); border-left: 1px solid var(--border);
+      padding: 10px; display: flex; flex-direction: column; gap: 8px;
+      overflow-y: auto; font-size: 11.5px;
     }
     .box {
       background: var(--card); border: 1px solid var(--border);
-      border-radius: 9px; padding: 10px; display: flex; flex-direction: column; gap: 8px;
+      border-radius: 9px; padding: 9px; display: flex; flex-direction: column; gap: 7px;
     }
-    .box-title { font-weight: 700; color: var(--yellow); font-size: 12px; margin-bottom: 2px; }
-    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .row input[type="range"] { flex: 1; max-width: 115px; }
+    .box-title { font-weight: 700; color: var(--yellow); font-size: 12px; display: flex; justify-content: space-between; align-items: center; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .row input[type="range"] { flex: 1; max-width: 110px; }
+    .num-in {
+      width: 56px; background: #181825; color: #fff; border: 1px solid var(--border);
+      border-radius: 4px; padding: 2px 4px; font-size: 11px; text-align: right;
+    }
     .badge {
       font-size: 11px; padding: 5px 8px; border-radius: 6px;
       background: #313244; color: var(--green); text-align: center; font-weight: 600;
     }
     .badge.off { color: var(--red); }
+    .meter-bar { width: 100%; height: 6px; background: #181825; border-radius: 3px; overflow: hidden; }
+    .meter-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.05s; }
     #webcam { display: none; }
-    @media (max-width: 720px) {
+    @media (max-width: 740px) {
       #main-wrap { flex-direction: column; }
-      #side-panel { width: 100%; height: 42vh; border-left: none; border-top: 1px solid var(--border); }
-      #gl-box { height: 48vh; }
+      #side-panel { width: 100%; height: 45vh; border-left: none; border-top: 1px solid var(--border); }
+      #gl-box { height: 45vh; }
     }
   </style>
 </head>
+
 <body>
   <button id="menu-trigger" title="メニュー">≡</button>
   <div id="menu-drawer">
-    <button class="menu-item" data-doc="guide">使い方・操作ガイド</button>
+    <button class="menu-item" data-doc="guide">使い方・12点リグガイド</button>
     <button class="menu-item" data-doc="terms">利用規約</button>
     <button class="menu-item" data-doc="privacy">プライバシーポリシー</button>
     <button class="menu-item" data-doc="contact">お問い合わせ</button>
@@ -165,11 +202,13 @@
     </div>
   </div>
 
+  <div id="loupe"><canvas id="loupe-canvas" width="128" height="128"></canvas><div id="loupe-cross"></div></div>
+
   <div id="topbar">
-    <div class="brand">25Live 2.5D</div>
+    <div class="brand">25バーチャルメッシュ</div>
     <div class="top-actions">
       <button id="btn-load-img" class="btn yellow">画像読込</button>
-      <button id="btn-export-cfg" class="btn">設定保存</button>
+      <button id="btn-export-cfg" class="btn">リグ保存</button>
       <button id="btn-reset-pose" class="btn">正面リセット</button>
       <button id="btn-cam-toggle" class="btn primary" disabled>AI準備中...</button>
       <input type="file" id="img-input" accept="image/*,.json" multiple style="display:none">
@@ -178,13 +217,10 @@
 
   <div id="main-wrap">
     <div id="stage-area">
-      <div id="gl-box">
-        <canvas id="gl-canvas" width="768" height="768"></canvas>
-        <div id="anchor-layer">
-          <div id="pin-head" class="anchor-pin" title="顔の中心（回転軸）">顔</div>
-          <div id="pin-eyeL" class="anchor-pin" title="左目（画面右側）">左目</div>
-          <div id="pin-eyeR" class="anchor-pin" title="右目（画面左側）">右目</div>
-          <div id="pin-mouth" class="anchor-pin" title="口（開閉位置）">口</div>
+      <div id="zoom-container">
+        <div id="gl-box">
+          <canvas id="gl-canvas" width="1024" height="1024"></canvas>
+          <div id="anchor-layer"></div>
         </div>
       </div>
     </div>
@@ -193,36 +229,79 @@
       <div id="cam-status" class="badge">AIモデル初期化中...</div>
 
       <div class="box">
-        <div class="box-title">1. アンカーピン設定（画像上の位置合わせ）</div>
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
-          <input type="checkbox" id="chk-show-pins" checked> ピンを表示（ドラッグで目・口に合わせる）
-        </label>
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
-          <input type="checkbox" id="chk-wireframe"> メッシュの網目（32×32ポリゴン）を表示
-        </label>
+        <div class="box-title">
+          <span>1. 12点超精密リグ指定（80×80メッシュ）</span>
+          <button id="btn-view-reset" class="btn" style="padding:2px 6px;font-size:10px;">表示100%</button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <label style="display:flex;align-items:center;gap:4px;cursor:pointer;">
+            <input type="checkbox" id="chk-show-pins" checked> ピン表示
+          </label>
+          <label style="display:flex;align-items:center;gap:4px;cursor:pointer;">
+            <input type="checkbox" id="chk-wireframe"> 網目表示
+          </label>
+          <label style="display:flex;align-items:center;gap:4px;cursor:pointer;">
+            <input type="checkbox" id="chk-stage-zoom"> ステージ2倍拡大
+          </label>
+        </div>
         <div class="row">
-          <span>目・口の反応範囲</span>
-          <input type="range" id="opt-radius" min="0.04" max="0.22" step="0.01" value="0.10">
-          <span id="val-radius">0.10</span>
+          <span>選択中ピン:</span>
+          <select id="sel-active-pin" style="background:#181825;color:#fff;border:1px solid #45475a;border-radius:4px;padding:3px;font-size:11px;flex:1;"></select>
+        </div>
+        <div class="row">
+          <span>X座標</span><input type="number" id="in-pin-x" class="num-in" step="0.002" min="0" max="1">
+          <span>Y座標</span><input type="number" id="in-pin-y" class="num-in" step="0.002" min="0" max="1">
+          <button id="btn-mirror-pin" class="btn" style="padding:3px 6px;font-size:10px;" title="左右対称位置へコピー">左右対称</button>
+        </div>
+        <div class="row">
+          <span>パーツ影響半径</span>
+          <input type="range" id="opt-radius" min="0.02" max="0.16" step="0.005" value="0.065">
+          <span id="val-radius">0.065</span>
         </div>
       </div>
 
       <div class="box">
-        <div class="box-title">2. 2.5D立体デフォーマ＆物理揺れ</div>
+        <div class="box-title">2. リアルタイム認識メーター（片目独立・口）</div>
+        <div class="row" style="font-size:10px;">
+          <span style="width:48px;">左目閉じ</span>
+          <div class="meter-bar"><div id="m-eyeL" class="meter-fill" style="background:#89b4fa;"></div></div>
+          <span style="width:48px;">右目閉じ</span>
+          <div class="meter-bar"><div id="m-eyeR" class="meter-fill" style="background:#74c7ec;"></div></div>
+        </div>
+        <div class="row" style="font-size:10px;">
+          <span style="width:48px;">口縦開き</span>
+          <div class="meter-bar"><div id="m-mouthY" class="meter-fill" style="background:#f5c2e7;"></div></div>
+          <span style="width:48px;">口横変形</span>
+          <div class="meter-bar"><div id="m-mouthX" class="meter-fill" style="background:#f9e2af;"></div></div>
+        </div>
+      </div>
+
+      <div class="box">
+        <div class="box-title">3. 立体変形・片目・口感度パラメータ</div>
         <div class="row">
           <span>立体回転（擬似3D）</span>
           <input type="range" id="opt-depth" min="0" max="2.5" step="0.1" value="1.2">
           <span id="val-depth">1.2</span>
         </div>
         <div class="row">
-          <span>まばたき変形量</span>
-          <input type="range" id="opt-blink" min="0" max="2.5" step="0.1" value="1.3">
-          <span id="val-blink">1.3</span>
+          <span>片目まばたき強度</span>
+          <input type="range" id="opt-blink" min="0" max="2.5" step="0.1" value="1.4">
+          <span id="val-blink">1.4</span>
         </div>
         <div class="row">
-          <span>口パク変形量</span>
-          <input type="range" id="opt-mouth" min="0" max="2.5" step="0.1" value="1.4">
-          <span id="val-mouth">1.4</span>
+          <span>口パク感度（縦・横）</span>
+          <input type="range" id="opt-mouth" min="0" max="3.0" step="0.1" value="1.8">
+          <span id="val-mouth">1.8</span>
+        </div>
+        <div class="row">
+          <span>口パク遊び（雑音除去）</span>
+          <input type="range" id="opt-mdead" min="0" max="0.25" step="0.01" value="0.04">
+          <span id="val-mdead">0.04</span>
+        </div>
+        <div class="row">
+          <span>眉毛リアクション</span>
+          <input type="range" id="opt-brow" min="0" max="2.5" step="0.1" value="1.2">
+          <span id="val-brow">1.2</span>
         </div>
         <div class="row">
           <span>髪の物理バネ揺れ</span>
@@ -232,15 +311,16 @@
       </div>
 
       <div class="box">
-        <div class="box-title">3. 背景・表示</div>
+        <div class="box-title">4. 背景・配信出力</div>
         <div style="display:flex;gap:6px;">
           <button id="btn-bg-dark" class="btn" style="flex:1;">標準背景</button>
-          <button id="btn-bg-green" class="btn green" style="flex:1;">緑背景(OBS用)</button>
+          <button id="btn-bg-green" class="btn green" style="flex:1;">緑背景(OBSクロマキー)</button>
         </div>
       </div>
     </div>
   </div>
   <video id="webcam" autoplay playsinline muted></video>
+
   <script type="module">
     const h = "https://";
     const cdnHost = "cdn." + "jsdelivr.net";
@@ -248,35 +328,36 @@
     const gHost = "storage." + "googleapis.com";
     const gPath = "/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
     const MODEL_URL = h + gHost + gPath;
-    const FORM_FULL_URL = "https://" + "forms." + "gle/" + "aA5KUWLsi1xDkJMn6";
+    const SERVICE_URL = h + "25game.github.io/25virtual-mesh/";
+    const FORM_FULL_URL = h + "forms." + "gle/" + "aA5KUWLsi1xDkJMn6";
 
     const DOCS = {
       guide: {
-        title: "使い方・操作ガイド",
+        title: "25バーチャルメッシュ 使い方・12点リグガイド",
         html: `
-          <h4>1. 1枚絵からのリアルタイム2.5D化</h4>
-          <p>「画像読込」ボタンから任意のイラスト画像（PNG / JPG / WebP等）を1枚選択すると、自動的に32×32のWebGLメッシュが生成されます。</p>
-          <h4>2. アンカーピンの位置合わせ</h4>
+          <h4>1. 12点超精密リグの合わせ方</h4>
+          <p>「画像読込」から立ち絵を1枚読み込むと、12,800ポリゴン（80×80メッシュ）が自動生成されます。ピンをドラッグすると左上に<b>拡大鏡（ルーペ）</b>が表示されるため、以下の12箇所へ正確に配置してください。</p>
           <ul>
-            <li>画面上の<b>「顔」「左目」「右目」「口」</b>のピンをドラッグして、イラストのパーツ位置に重ねてください。</li>
-            <li>ピンを合わせ終わったら「ピンを表示」のチェックを外すと、すっきりした配信画面になります。</li>
-            <li>「設定保存」を押すと現在のピン配置をJSON形式で保存でき、次回は画像と一緒に読み込むだけで再現できます。</li>
+            <li><b>頭頂・顔中心</b>：立体回転の軸と、髪の揺れの範囲を決めます。</li>
+            <li><b>左眉・右眉</b>：感情（驚き・怒り）に合わせて上下します。</li>
+            <li><b>左目上・左目下 / 右目上・右目下</b>：上まぶたと下まぶたのラインに置くことで、片目独立ウインク時に上下から自然に閉じます。</li>
+            <li><b>上唇・下唇・口角左・口角右</b>：4点で唇を囲むことで、「あ・い・う・え・お」の縦開き・横広がり・すぼめを精密に再現します。</li>
           </ul>
-          <h4>3. トラッキング調整・OBS連携</h4>
-          <p>「緑背景(OBS用)」に切り替えて画面キャプチャ＋クロマキー合成を行うことで、配信ソフトにそのまま乗せることができます。</p>
+          <h4>2. 微調整と左右対称コピー</h4>
+          <p>右パネルの「X座標 / Y座標」数値入力（0.002単位）や「左右対称」ボタンを使うと、片側の目・眉・口角の位置を反対側へワンタップでミラーコピーできます。</p>
         `
       },
       terms: {
-        title: "利用規約（25Live 2.5D Engine）",
+        title: "利用規約（25バーチャルメッシュ）",
         html: `
           <h4>第1条（適用範囲と同意）</h4>
-          <p>本規約は、Webアプリケーション「25Live 2.5D」（以下「本サービス」）の利用に関する一切の条件を定めるものです。ユーザーは本サービスを利用した時点で、本規約のすべての内容に同意したものとみなされます。</p>
+          <p>本規約は、Webアプリケーション「25バーチャルメッシュ」（URL: ${SERVICE_URL} 、以下「本サービス」）の利用に関する一切の条件を定めるものです。ユーザーは本サービスを利用した時点で、本規約のすべての条項に同意したものとみなされます。</p>
           <h4>第2条（知的財産権および読み込み素材の責任）</h4>
-          <p>本サービスのプログラム、WebGLシェーダー構造、標準サンプルデータに関する権利は運営者に帰属します。ユーザーが本サービスに読み込む画像データについては、ユーザー自身が著作権または正当な利用許諾を有していることを保証するものとし、第三者の権利を侵害する素材の無断使用を禁止します。</p>
+          <p>本サービスのプログラム、WebGLメッシュ変形アルゴリズム、標準サンプルデータに関する権利は運営者に帰属します。ユーザーが本サービスに読み込む画像データについては、ユーザー自身が著作権または正当な利用許諾を有していることを保証するものとし、第三者の権利を侵害する素材の無断使用を禁止します。</p>
           <h4>第3条（実況・配信・動画投稿および収益化）</h4>
           <ul>
-            <li>本サービスを使用したライブ配信・動画投稿・SNSへの画像投稿は、収益化を含め個人・法人問わず自由に行っていただけます（事前連絡不要）。</li>
-            <li>配信や動画の公開時は、概要欄等に本サービスのURLを記載してください。</li>
+            <li>本サービスを使用したライブ配信・動画投稿・SNS投稿は、収益化を含め個人・法人問わず自由に行っていただけます（事前連絡不要）。</li>
+            <li>配信や動画の公開時は、概要欄等に本サービスのURL（ ${SERVICE_URL} ）を記載してください。</li>
             <li>法令違反、公序良俗に反する活動、または第三者の権利や名誉を毀損する態様での利用は禁止します。</li>
           </ul>
           <h4>第4条（禁止事項）</h4>
@@ -296,7 +377,7 @@
         title: "プライバシーポリシー",
         html: `
           <h4>第1条（カメラ映像の完全ローカル処理）</h4>
-          <p>本サービスは顔の向き・まばたき・口の動きを検出するためにお使いの端末のカメラを使用しますが、<b>取得されたカメラ映像および解析された顔ランドマークデータはすべてお使いの端末（ブラウザのメモリ）内のみでリアルタイム処理されます。</b></p>
+          <p>本サービスは顔の向き・片目まばたき・口の動きを検出するためにお使いの端末のカメラを使用しますが、<b>取得されたカメラ映像および解析された顔ランドマークデータはすべてお使いの端末（ブラウザのメモリ）内のみでリアルタイム処理されます。</b></p>
           <h4>第2条（外部サーバーへの送信・保存の不存在）</h4>
           <p>カメラ映像、生体特徴データ、およびユーザーが読み込んだ画像ファイルが、運営者のサーバーや外部の第三者サーバーへ送信・保存・収集されることは一切ありません。</p>
           <h4>第3条（外部CDNからのプログラム取得について）</h4>
@@ -355,6 +436,7 @@
     infoModalBg.addEventListener("click", (e) => { if (e.target === infoModalBg) infoModalBg.style.display = "none"; });
 
     const { FaceLandmarker, FilesetResolver } = await import(MP_BASE + "/+esm");
+
     const glCanvas = document.getElementById("gl-canvas");
     const gl = glCanvas.getContext("webgl", { alpha: true, premultipliedAlpha: false, antialias: true });
 
@@ -374,7 +456,7 @@
       uniform bool u_wire;
       void main() {
         if (u_wire) {
-          gl_FragColor = vec4(0.54, 0.71, 0.98, 0.75);
+          gl_FragColor = vec4(0.54, 0.71, 0.98, 0.65);
         } else {
           gl_FragColor = texture2D(u_tex, v_uv);
         }
@@ -397,7 +479,8 @@
     const aUvLoc = gl.getAttribLocation(prog, "a_uv");
     const uWireLoc = gl.getUniformLocation(prog, "u_wire");
 
-    const GRID = 32;
+    // 80x80グリッド（12,800ポリゴン）で目元・唇のカーブを滑らかに変形
+    const GRID = 80;
     const VERTS_COUNT = (GRID + 1) * (GRID + 1);
     const basePositions = new Float32Array(VERTS_COUNT * 2);
     const deformedPositions = new Float32Array(VERTS_COUNT * 2);
@@ -454,54 +537,73 @@
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
+    let sourceCanvas = document.createElement("canvas");
+    sourceCanvas.width = 1024;
+    sourceCanvas.height = 1024;
+
     function createInitialCharacterTexture() {
-      const c = document.createElement("canvas");
-      c.width = 768; c.height = 768;
+      const c = sourceCanvas;
       const ctx = c.getContext("2d");
+      ctx.clearRect(0, 0, 1024, 1024);
 
+      // 後ろ髪
       ctx.fillStyle = "#4a3b4c";
-      ctx.beginPath(); ctx.ellipse(384, 380, 210, 250, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(512, 500, 280, 330, 0, 0, Math.PI * 2); ctx.fill();
 
+      // 体・服
       ctx.fillStyle = "#89b4fa";
-      ctx.beginPath(); ctx.ellipse(384, 690, 190, 120, 0, Math.PI, 0); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(512, 920, 250, 160, 0, Math.PI, 0); ctx.fill();
       ctx.fillStyle = "#ffe4d1";
-      ctx.fillRect(344, 520, 80, 90);
+      ctx.fillRect(460, 690, 104, 120);
 
-      ctx.beginPath(); ctx.ellipse(384, 370, 145, 160, 0, 0, Math.PI * 2); ctx.fill();
+      // 顔の輪郭
+      ctx.beginPath(); ctx.ellipse(512, 490, 195, 215, 0, 0, Math.PI * 2); ctx.fill();
 
+      // 眉毛
+      ctx.strokeStyle = "#3a2b3c"; ctx.lineWidth = 8; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(380, 415); ctx.quadraticCurveTo(420, 405, 455, 418); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(569, 418); ctx.quadraticCurveTo(604, 405, 644, 415); ctx.stroke();
+
+      // 両目（右目中心: u=0.41, v=0.46 / 左目中心: u=0.59, v=0.46）
       const drawEye = (cx, cy) => {
         ctx.fillStyle = "#ffffff";
-        ctx.beginPath(); ctx.ellipse(cx, cy, 32, 26, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(cx, cy, 42, 34, 0, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = "#20b2aa";
-        ctx.beginPath(); ctx.ellipse(cx, cy + 2, 20, 23, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(cx, cy + 2, 26, 30, 0, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = "#11111b";
-        ctx.beginPath(); ctx.arc(cx, cy + 2, 10, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx, cy + 2, 13, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = "#ffffff";
-        ctx.beginPath(); ctx.arc(cx - 7, cy - 6, 6, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = "#2b1414"; ctx.lineWidth = 7;
-        ctx.beginPath(); ctx.arc(cx, cy + 2, 33, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+        ctx.beginPath(); ctx.arc(cx - 9, cy - 8, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#2b1414"; ctx.lineWidth = 9;
+        ctx.beginPath(); ctx.arc(cx, cy + 3, 44, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
       };
-      drawEye(315, 353);
-      drawEye(453, 353);
+      drawEye(420, 471); // 右目 (u=0.41, v=0.46)
+      drawEye(604, 471); // 左目 (u=0.59, v=0.46)
 
+      // 口（中心: u=0.50, v=0.58）
       ctx.fillStyle = "#d95b6c";
-      ctx.beginPath(); ctx.ellipse(384, 445, 22, 12, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(512, 594, 28, 14, 0, 0, Math.PI * 2); ctx.fill();
 
+      // 前髪
       ctx.fillStyle = "#5c4a5e";
       ctx.beginPath();
-      ctx.moveTo(220, 340);
-      ctx.quadraticCurveTo(240, 170, 384, 170);
-      ctx.quadraticCurveTo(528, 170, 548, 340);
-      ctx.lineTo(485, 285); ctx.lineTo(445, 345); ctx.lineTo(384, 275);
-      ctx.lineTo(325, 345); ctx.lineTo(285, 285);
+      ctx.moveTo(295, 450);
+      ctx.quadraticCurveTo(320, 225, 512, 225);
+      ctx.quadraticCurveTo(704, 225, 729, 450);
+      ctx.lineTo(645, 380); ctx.lineTo(592, 460); ctx.lineTo(512, 365);
+      ctx.lineTo(432, 460); ctx.lineTo(379, 380);
       ctx.closePath(); ctx.fill();
 
       uploadTextureFromSource(c);
     }
 
     function uploadTextureFromSource(imgOrCanvas) {
-      const w = imgOrCanvas.naturalWidth || imgOrCanvas.width || 768;
-      const h = imgOrCanvas.naturalHeight || imgOrCanvas.height || 768;
+      const w = imgOrCanvas.naturalWidth || imgOrCanvas.width || 1024;
+      const h = imgOrCanvas.naturalHeight || imgOrCanvas.height || 1024;
+      sourceCanvas.width = w;
+      sourceCanvas.height = h;
+      sourceCanvas.getContext("2d").drawImage(imgOrCanvas, 0, 0, w, h);
+
       glCanvas.width = w;
       glCanvas.height = h;
       gl.viewport(0, 0, w, h);
@@ -512,47 +614,193 @@
         box.style.width = "min(520px, 88vw)";
         box.style.height = `calc(min(520px, 88vw) / ${ratio})`;
       } else {
-        box.style.height = "min(540px, 72vh)";
-        box.style.width = `calc(min(540px, 72vh) * ${ratio})`;
+        box.style.height = "min(540px, 70vh)";
+        box.style.width = `calc(min(540px, 70vh) * ${ratio})`;
       }
 
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, imgOrCanvas);
     }
 
-    const anchors = {
-      head:  { u: 0.50, v: 0.48, el: document.getElementById("pin-head") },
-      eyeR:  { u: 0.41, v: 0.46, el: document.getElementById("pin-eyeR") },
-      eyeL:  { u: 0.59, v: 0.46, el: document.getElementById("pin-eyeL") },
-      mouth: { u: 0.50, v: 0.58, el: document.getElementById("pin-mouth") }
-    };
+    // 12点超精密リグピン定義
+    const PIN_DEFS = [
+      { key: "top",     label: "頭頂",   cls: "p-head",  u: 0.500, v: 0.220, mirror: null },
+      { key: "head",    label: "顔中心", cls: "p-head",  u: 0.500, v: 0.490, mirror: null },
+      { key: "browR",   label: "右眉",   cls: "p-brow",  u: 0.410, v: 0.402, mirror: "browL" },
+      { key: "browL",   label: "左眉",   cls: "p-brow",  u: 0.590, v: 0.402, mirror: "browR" },
+      { key: "eyeRTop", label: "右目上", cls: "p-eyeR",  u: 0.410, v: 0.432, mirror: "eyeLTop" },
+      { key: "eyeRBot", label: "右目下", cls: "p-eyeR",  u: 0.410, v: 0.488, mirror: "eyeLBot" },
+      { key: "eyeLTop", label: "左目上", cls: "p-eyeL",  u: 0.590, v: 0.432, mirror: "eyeRTop" },
+      { key: "eyeLBot", label: "左目下", cls: "p-eyeL",  u: 0.590, v: 0.488, mirror: "eyeRBot" },
+      { key: "lipTop",  label: "上唇",   cls: "p-mouth", u: 0.500, v: 0.568, mirror: null },
+      { key: "lipBot",  label: "下唇",   cls: "p-mouth", u: 0.500, v: 0.594, mirror: null },
+      { key: "mouthR",  label: "口角右", cls: "p-mouth", u: 0.472, v: 0.580, mirror: "mouthL" },
+      { key: "mouthL",  label: "口角左", cls: "p-mouth", u: 0.528, v: 0.580, mirror: "mouthR" }
+    ];
+
+    const anchors = {};
+    const anchorLayer = document.getElementById("anchor-layer");
+    const selActivePin = document.getElementById("sel-active-pin");
+    const inPinX = document.getElementById("in-pin-x");
+    const inPinY = document.getElementById("in-pin-y");
+    const loupeEl = document.getElementById("loupe");
+    const loupeCtx = document.getElementById("loupe-canvas").getContext("2d");
+
+    let selectedPinKey = "eyeRTop";
+    let draggingKey = null;
+
+    function updateLoupe(u, v) {
+      loupeEl.style.display = "block";
+      const sw = sourceCanvas.width;
+      const sh = sourceCanvas.height;
+      const cropSize = Math.min(sw, sh) * 0.14;
+      const sx = u * sw - cropSize * 0.5;
+      const sy = v * sh - cropSize * 0.5;
+      loupeCtx.fillStyle = "#11111b";
+      loupeCtx.fillRect(0, 0, 128, 128);
+      loupeCtx.drawImage(sourceCanvas, sx, sy, cropSize, cropSize, 0, 0, 128, 128);
+    }
+
+    function selectPin(key) {
+      selectedPinKey = key;
+      selActivePin.value = key;
+      for (const k of Object.keys(anchors)) {
+        anchors[k].el.classList.toggle("active", k === key);
+      }
+      inPinX.value = anchors[key].u.toFixed(3);
+      inPinY.value = anchors[key].v.toFixed(3);
+    }
 
     function syncPinElements() {
-      for (const key of Object.keys(anchors)) {
-        const a = anchors[key];
+      for (const k of Object.keys(anchors)) {
+        const a = anchors[k];
         a.el.style.left = (a.u * 100).toFixed(2) + "%";
         a.el.style.top = (a.v * 100).toFixed(2) + "%";
       }
+      if (anchors[selectedPinKey]) {
+        inPinX.value = anchors[selectedPinKey].u.toFixed(3);
+        inPinY.value = anchors[selectedPinKey].v.toFixed(3);
+      }
     }
-    syncPinElements();
 
-    let draggingKey = null;
-    const anchorLayer = document.getElementById("anchor-layer");
-    for (const [key, a] of Object.entries(anchors)) {
-      a.el.addEventListener("pointerdown", (e) => {
+    for (const def of PIN_DEFS) {
+      const el = document.createElement("div");
+      el.className = `rig-pin ${def.cls}`;
+      el.innerHTML = `<span class="rig-pin-label">${def.label}</span>`;
+      anchorLayer.appendChild(el);
+
+      const opt = document.createElement("option");
+      opt.value = def.key;
+      opt.textContent = `${def.label} (${def.key})`;
+      selActivePin.appendChild(opt);
+
+      anchors[def.key] = { ...def, el };
+
+      el.addEventListener("pointerdown", (e) => {
         e.stopPropagation();
-        draggingKey = key;
-        a.el.setPointerCapture(e.pointerId);
+        selectPin(def.key);
+        draggingKey = def.key;
+        el.setPointerCapture(e.pointerId);
+        updateLoupe(anchors[def.key].u, anchors[def.key].v);
       });
-      a.el.addEventListener("pointermove", (e) => {
-        if (draggingKey !== key) return;
+      el.addEventListener("pointermove", (e) => {
+        if (draggingKey !== def.key) return;
         const rect = anchorLayer.getBoundingClientRect();
-        a.u = Math.max(0.05, Math.min(0.95, (e.clientX - rect.left) / rect.width));
-        a.v = Math.max(0.05, Math.min(0.95, (e.clientY - rect.top) / rect.height));
+        const u = Math.max(0.01, Math.min(0.99, (e.clientX - rect.left) / rect.width));
+        const v = Math.max(0.01, Math.min(0.99, (e.clientY - rect.top) / rect.height));
+        anchors[def.key].u = u;
+        anchors[def.key].v = v;
         syncPinElements();
+        updateLoupe(u, v);
       });
-      a.el.addEventListener("pointerup", () => { draggingKey = null; });
+      el.addEventListener("pointerup", () => {
+        draggingKey = null;
+        loupeEl.style.display = "none";
+      });
     }
+
+    selActivePin.addEventListener("change", () => selectPin(selActivePin.value));
+    inPinX.addEventListener("input", () => {
+      const val = parseFloat(inPinX.value);
+      if (!isNaN(val)) { anchors[selectedPinKey].u = Math.max(0.01, Math.min(0.99, val)); syncPinElements(); }
+    });
+    inPinY.addEventListener("input", () => {
+      const val = parseFloat(inPinY.value);
+      if (!isNaN(val)) { anchors[selectedPinKey].v = Math.max(0.01, Math.min(0.99, val)); syncPinElements(); }
+    });
+    document.getElementById("btn-mirror-pin").addEventListener("click", () => {
+      const cur = anchors[selectedPinKey];
+      if (!cur || !cur.mirror) return;
+      const target = anchors[cur.mirror];
+      const centerU = anchors.head.u;
+      target.u = Math.max(0.01, Math.min(0.99, centerU * 2 - cur.u));
+      target.v = cur.v;
+      selectPin(cur.mirror);
+      syncPinElements();
+    });
+
+    selectPin("eyeRTop");
+    syncPinElements();
+    const zoomContainer = document.getElementById("zoom-container");
+    const chkStageZoom = document.getElementById("chk-stage-zoom");
+    const chkPins = document.getElementById("chk-show-pins");
+    const chkWire = document.getElementById("chk-wireframe");
+
+    let stageScale = 1, stagePanX = 0, stagePanY = 0;
+    function applyStageTransform() {
+      zoomContainer.style.transform = `translate(${stagePanX}px, ${stagePanY}px) scale(${stageScale})`;
+    }
+    chkStageZoom.addEventListener("change", () => {
+      stageScale = chkStageZoom.checked ? 2.0 : 1.0;
+      if (!chkStageZoom.checked) { stagePanX = 0; stagePanY = 0; }
+      applyStageTransform();
+    });
+    document.getElementById("btn-view-reset").addEventListener("click", () => {
+      chkStageZoom.checked = false;
+      stageScale = 1; stagePanX = 0; stagePanY = 0;
+      applyStageTransform();
+    });
+
+    const stageArea = document.getElementById("stage-area");
+    let stagePointers = new Map(), prevPinch = 0, lastPan = null;
+    stageArea.addEventListener("pointerdown", (e) => {
+      stagePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (stagePointers.size === 1 && !draggingKey) {
+        lastPan = { x: e.clientX, y: e.clientY };
+      } else if (stagePointers.size === 2) {
+        const pts = Array.from(stagePointers.values());
+        prevPinch = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      }
+    });
+    stageArea.addEventListener("pointermove", (e) => {
+      if (!stagePointers.has(e.pointerId)) return;
+      stagePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (stagePointers.size === 2) {
+        const pts = Array.from(stagePointers.values());
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        if (prevPinch > 0) {
+          stageScale = Math.max(0.5, Math.min(4.0, stageScale * (dist / prevPinch)));
+          applyStageTransform();
+        }
+        prevPinch = dist;
+      } else if (stagePointers.size === 1 && lastPan && !draggingKey && stageScale > 1.01) {
+        stagePanX += e.clientX - lastPan.x;
+        stagePanY += e.clientY - lastPan.y;
+        lastPan = { x: e.clientX, y: e.clientY };
+        applyStageTransform();
+      }
+    });
+    const clearStagePtr = (e) => {
+      stagePointers.delete(e.pointerId);
+      if (stagePointers.size < 2) prevPinch = 0;
+      if (stagePointers.size === 0) lastPan = null;
+    };
+    stageArea.addEventListener("pointerup", clearStagePtr);
+    stageArea.addEventListener("pointercancel", clearStagePtr);
+
+    chkPins.addEventListener("change", () => { anchorLayer.style.display = chkPins.checked ? "block" : "none"; });
+    document.getElementById("btn-bg-dark").addEventListener("click", () => stageArea.classList.remove("chroma"));
+    document.getElementById("btn-bg-green").addEventListener("click", () => stageArea.classList.add("chroma"));
 
     const video = document.getElementById("webcam");
     const camStatus = document.getElementById("cam-status");
@@ -576,7 +824,7 @@
         video.srcObject = stream;
         await new Promise(r => { video.onloadeddata = r; });
         isCamOn = true;
-        camStatus.textContent = "WebGLトラッキング稼働中（完全ローカル処理）";
+        camStatus.textContent = "25バーチャルメッシュ稼働中（完全ローカル処理）";
         camStatus.classList.remove("off");
         camToggleBtn.textContent = "カメラ停止";
         requestAnimationFrame(trackLoop);
@@ -604,7 +852,7 @@
           if (/\.json$/i.test(file.name)) {
             const cfg = JSON.parse(await file.text());
             if (cfg.anchors) {
-              for (const k of ["head", "eyeR", "eyeL", "mouth"]) {
+              for (const k of Object.keys(anchors)) {
                 if (cfg.anchors[k]) { anchors[k].u = cfg.anchors[k].u; anchors[k].v = cfg.anchors[k].v; }
               }
               syncPinElements();
@@ -623,49 +871,44 @@
     });
 
     document.getElementById("btn-export-cfg").addEventListener("click", () => {
-      const data = {
-        version: "25Live-1.0",
-        anchors: {
-          head: { u: anchors.head.u, v: anchors.head.v },
-          eyeR: { u: anchors.eyeR.u, v: anchors.eyeR.v },
-          eyeL: { u: anchors.eyeL.u, v: anchors.eyeL.v },
-          mouth: { u: anchors.mouth.u, v: anchors.mouth.v }
-        }
-      };
+      const outAnchors = {};
+      for (const k of Object.keys(anchors)) {
+        outAnchors[k] = { u: Number(anchors[k].u.toFixed(4)), v: Number(anchors[k].v.toFixed(4)) };
+      }
+      const data = { service: "25バーチャルメッシュ", url: SERVICE_URL, anchors: outAnchors };
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "25live_rig.json"; a.click();
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "25virtual_mesh_rig.json"; a.click();
     });
-
-    const optRadius = document.getElementById("opt-radius");
+        const optRadius = document.getElementById("opt-radius");
     const optDepth = document.getElementById("opt-depth");
     const optBlink = document.getElementById("opt-blink");
     const optMouth = document.getElementById("opt-mouth");
+    const optMdead = document.getElementById("opt-mdead");
+    const optBrow = document.getElementById("opt-brow");
     const optSway = document.getElementById("opt-sway");
-    const chkPins = document.getElementById("chk-show-pins");
-    const chkWire = document.getElementById("chk-wireframe");
 
-    [optRadius, optDepth, optBlink, optMouth, optSway].forEach(el => {
+    [optRadius, optDepth, optBlink, optMouth, optMdead, optBrow, optSway].forEach(el => {
       el.addEventListener("input", () => {
         document.getElementById("val-" + el.id.split("-")[1]).textContent = el.value;
       });
     });
-    chkPins.addEventListener("change", () => { anchorLayer.style.display = chkPins.checked ? "block" : "none"; });
-
-    const stageArea = document.getElementById("stage-area");
-    document.getElementById("btn-bg-dark").addEventListener("click", () => stageArea.classList.remove("chroma"));
-    document.getElementById("btn-bg-green").addEventListener("click", () => stageArea.classList.add("chroma"));
 
     let curYaw = 0, curPitch = 0, curRoll = 0;
-    let curBlinkL = 0, curBlinkR = 0, curMouthOpen = 0;
+    let curBlinkL = 0, curBlinkR = 0;
+    let curMouthOpen = 0, curMouthWide = 0, curBrowL = 0, curBrowR = 0;
     let swayX = 0, swayVelX = 0, breathPhase = 0;
+
+    const uvToGl = (u, v) => [u * 2 - 1, 1 - v * 2];
 
     function updateMeshDeformation() {
       const depthGain = parseFloat(optDepth.value);
       const blinkGain = parseFloat(optBlink.value);
       const mouthGain = parseFloat(optMouth.value);
+      const browGain = parseFloat(optBrow.value);
       const swayGain = parseFloat(optSway.value);
-      const partRad = parseFloat(optRadius.value);
-      const partRadSq = partRad * partRad;
+      const baseRad = parseFloat(optRadius.value);
+      const eyeRadSq = baseRad * baseRad;
+      const mouthRadSq = (baseRad * 1.15) * (baseRad * 1.15);
 
       const targetSway = -curYaw * 0.14 * swayGain;
       const force = (targetSway - swayX) * 0.12;
@@ -673,16 +916,30 @@
       swayX += swayVelX;
 
       breathPhase += 0.04;
-      const breathY = Math.sin(breathPhase) * 0.008;
+      const breathY = Math.sin(breathPhase) * 0.007;
 
-      const hx = anchors.head.u * 2 - 1;
-      const hy = 1 - anchors.head.v * 2;
-      const elx = anchors.eyeL.u * 2 - 1;
-      const ely = 1 - anchors.eyeL.v * 2;
-      const erx = anchors.eyeR.u * 2 - 1;
-      const ery = 1 - anchors.eyeR.v * 2;
-      const mx = anchors.mouth.u * 2 - 1;
-      const my = 1 - anchors.mouth.v * 2;
+      const [tx, ty] = uvToGl(anchors.top.u, anchors.top.v);
+      const [hx, hy] = uvToGl(anchors.head.u, anchors.head.v);
+      const [brx, bry] = uvToGl(anchors.browR.u, anchors.browR.v);
+      const [blx, bly] = uvToGl(anchors.browL.u, anchors.browL.v);
+      const [ertx, erty] = uvToGl(anchors.eyeRTop.u, anchors.eyeRTop.v);
+      const [erbx, erby] = uvToGl(anchors.eyeRBot.u, anchors.eyeRBot.v);
+      const [eltx, elty] = uvToGl(anchors.eyeLTop.u, anchors.eyeLTop.v);
+      const [elbx, elby] = uvToGl(anchors.eyeLBot.u, anchors.eyeLBot.v);
+      const [ltx, lty] = uvToGl(anchors.lipTop.u, anchors.lipTop.v);
+      const [lbx, lby] = uvToGl(anchors.lipBot.u, anchors.lipBot.v);
+      const [mrx, mry] = uvToGl(anchors.mouthR.u, anchors.mouthR.v);
+      const [mlx, mly] = uvToGl(anchors.mouthL.u, anchors.mouthL.v);
+
+      const headRadius = Math.max(0.25, Math.hypot(tx - hx, ty - hy) * 1.35);
+      const headRadiusSq = headRadius * headRadius;
+
+      const eyeRCx = (ertx + erbx) * 0.5, eyeRCy = (erty + erby) * 0.5;
+      const eyeLCx = (eltx + elbx) * 0.5, eyeLCy = (elty + elby) * 0.5;
+      const mouthCx = (ltx + lbx) * 0.5, mouthCy = (lty + lby) * 0.5;
+
+      const closeR = Math.min(0.95, curBlinkR * 0.85 * blinkGain);
+      const closeL = Math.min(0.95, curBlinkL * 0.85 * blinkGain);
 
       for (let i = 0; i < basePositions.length; i += 2) {
         let bx = basePositions[i];
@@ -691,51 +948,61 @@
         const dxH = bx - hx;
         const dyH = by - hy;
         const distHSq = dxH * dxH + dyH * dyH;
-        const headWeight = Math.exp(-distHSq / 0.55);
+        const headWeight = Math.exp(-distHSq / headRadiusSq);
 
         let x = bx + curYaw * 0.16 * depthGain * headWeight;
-        let y = by - curPitch * 0.16 * depthGain * headWeight;
+        let y = by + curPitch * 0.16 * depthGain * headWeight;
 
-        const dxER = bx - erx;
-        const dyER = by - ery;
-        const dERSq = dxER * dxER + dyER * dyER;
-        if (dERSq < partRadSq * 4.5) {
-          const wER = Math.exp(-dERSq / partRadSq);
-          y -= dyER * Math.min(0.88, curBlinkR * 0.72 * blinkGain) * wER;
+        const dERSq = (bx - eyeRCx) ** 2 + (by - eyeRCy) ** 2;
+        if (dERSq < eyeRadSq * 4.0) {
+          const wER = Math.exp(-dERSq / eyeRadSq);
+          const targetY = by >= eyeRCy ? eyeRCy - 0.004 : eyeRCy - 0.002;
+          y += (targetY - by) * closeR * wER;
         }
 
-        const dxEL = bx - elx;
-        const dyEL = by - ely;
-        const dELSq = dxEL * dxEL + dyEL * dyEL;
-        if (dELSq < partRadSq * 4.5) {
-          const wEL = Math.exp(-dELSq / partRadSq);
-          y -= dyEL * Math.min(0.88, curBlinkL * 0.72 * blinkGain) * wEL;
+        const dELSq = (bx - eyeLCx) ** 2 + (by - eyeLCy) ** 2;
+        if (dELSq < eyeRadSq * 4.0) {
+          const wEL = Math.exp(-dELSq / eyeRadSq);
+          const targetY = by >= eyeLCy ? eyeLCy - 0.004 : eyeLCy - 0.002;
+          y += (targetY - by) * closeL * wEL;
         }
 
-        const dxM = bx - mx;
-        const dyM = by - my;
-        const dMSq = dxM * dxM + dyM * dyM;
-        if (dMSq < partRadSq * 5.0 && dyM < partRad * 0.4) {
-          const wM = Math.exp(-dMSq / (partRadSq * 1.2));
-          y -= curMouthOpen * 0.085 * mouthGain * wM;
+        const dBRSq = (bx - brx) ** 2 + (by - bry) ** 2;
+        if (dBRSq < eyeRadSq * 3.0) {
+          y += curBrowR * 0.035 * browGain * Math.exp(-dBRSq / (eyeRadSq * 0.8));
+        }
+        const dBLSq = (bx - blx) ** 2 + (by - bly) ** 2;
+        if (dBLSq < eyeRadSq * 3.0) {
+          y += curBrowL * 0.035 * browGain * Math.exp(-dBLSq / (eyeRadSq * 0.8));
         }
 
-        const outerWeight = Math.min(1.0, Math.sqrt(distHSq) * 0.9);
+        const dMSq = (bx - mouthCx) ** 2 + (by - mouthCy) ** 2;
+        if (dMSq < mouthRadSq * 4.5) {
+          const wM = Math.exp(-dMSq / mouthRadSq);
+          if (by <= mouthCy + 0.015) {
+            y -= curMouthOpen * 0.075 * mouthGain * wM;
+          } else {
+            y += curMouthOpen * 0.018 * mouthGain * wM;
+          }
+          const dxFromMouth = bx - mouthCx;
+          x += dxFromMouth * curMouthWide * 0.45 * mouthGain * wM;
+        }
+
+        const outerWeight = Math.min(1.0, Math.sqrt(distHSq) * 0.95);
         x += swayX * outerWeight;
         y += breathY * (1.0 - Math.max(0, by) * 0.5);
 
-        // 首かしげ（Roll回転）：鏡面一致のためマイナス符号を適用
         const upperBodyWeight = Math.max(0, Math.min(1, (by + 0.85) / 1.35));
         const angle = -curRoll * upperBodyWeight;
         const c = Math.cos(angle);
         const s = Math.sin(angle);
+        const pivotY = hy - 0.35;
         const rx = x - hx;
-        const ry = y - (hy - 0.35);
+        const ry = y - pivotY;
         deformedPositions[i] = hx + rx * c - ry * s;
-        deformedPositions[i + 1] = (hy - 0.35) + rx * s + ry * c;
+        deformedPositions[i + 1] = pivotY + rx * s + ry * c;
       }
     }
-
     function renderGL() {
       updateMeshDeformation();
       gl.clearColor(0, 0, 0, 0);
@@ -759,8 +1026,16 @@
       requestAnimationFrame(renderGL);
     }
 
-        let rawYaw = 0, rawPitch = 0, rawRoll = 0, offYaw = 0, offPitch = 0, offRoll = 0;
-    let targetYaw = 0, targetPitch = 0, targetRoll = 0, targetBlinkL = 0, targetBlinkR = 0, targetMouth = 0;
+    const mEyeLEl = document.getElementById("m-eyeL");
+    const mEyeREl = document.getElementById("m-eyeR");
+    const mMouthYEl = document.getElementById("m-mouthY");
+    const mMouthXEl = document.getElementById("m-mouthX");
+
+    let rawYaw = 0, rawPitch = 0, rawRoll = 0, offYaw = 0, offPitch = 0, offRoll = 0;
+    let targetYaw = 0, targetPitch = 0, targetRoll = 0;
+    let targetBlinkL = 0, targetBlinkR = 0;
+    let targetMouthOpen = 0, targetMouthWide = 0;
+    let targetBrowL = 0, targetBrowR = 0;
 
     camToggleBtn.addEventListener("click", async () => {
       if (isCamOn) {
@@ -784,41 +1059,67 @@
         if (res.faceLandmarks.length > 0 && res.faceBlendshapes.length > 0) {
           const lm = res.faceLandmarks[0];
           const bs = res.faceBlendshapes[0].categories;
-          let eL = 0, eR = 0, jaw = 0;
-          for (const item of bs) {
-            if (item.categoryName === "eyeBlinkLeft") eL = item.score;
-            else if (item.categoryName === "eyeBlinkRight") eR = item.score;
-            else if (item.categoryName === "jawOpen") jaw = item.score;
+          let eL = 0, eR = 0, jaw = 0, smL = 0, smR = 0, puck = 0, funnel = 0;
+          let bUp = 0, bDownL = 0, bDownR = 0;
+
+          for (let i = 0; i < bs.length; i++) {
+            const item = bs[i], c = item.categoryName, s = item.score;
+            if (c === "eyeBlinkLeft") eL = s;
+            else if (c === "eyeBlinkRight") eR = s;
+            else if (c === "jawOpen") jaw = s;
+            else if (c === "mouthSmileLeft") smL = s;
+            else if (c === "mouthSmileRight") smR = s;
+            else if (c === "mouthPucker") puck = s;
+            else if (c === "mouthFunnel") funnel = s;
+            else if (c === "browInnerUp") bUp = s;
+            else if (c === "browDownLeft") bDownL = s;
+            else if (c === "browDownRight") bDownR = s;
           }
+
           const pL = lm[33], pR = lm[263], nose = lm[1], chin = lm[152];
           const midX = (pL.x + pR.x) * 0.5;
           const midY = (pL.y + pR.y) * 0.5;
           const faceH = Math.max(0.05, chin.y - midY);
 
-          rawYaw = (midX - nose.x) * 3.8;
-          rawPitch = ((nose.y - midY) / faceH - 0.42) * 2.8;
-          // カメラに向かって右に傾いたら画面も右に傾くよう符号を調整
-          rawRoll = Math.atan2(pR.y - pL.y, pR.x - pL.x);
+          rawYaw = (midX - nose.x) * 4.0;
+          rawPitch = -((nose.y - midY) / faceH - 0.42) * 3.0;
+          rawRoll = -Math.atan2(pR.y - pL.y, pR.x - pL.x);
 
           targetYaw = Math.max(-1, Math.min(1, rawYaw - offYaw));
           targetPitch = Math.max(-1, Math.min(1, rawPitch - offPitch));
-          targetRoll = Math.max(-0.5, Math.min(0.5, rawRoll - offRoll));
-          targetBlinkL = Math.min(1, eL * 1.4);
-          targetBlinkR = Math.min(1, eR * 1.4);
-          targetMouth = jaw < 0.1 ? 0 : Math.min(1, (jaw - 0.1) * 1.5);
+          targetRoll = Math.max(-0.55, Math.min(0.55, rawRoll - offRoll));
+
+          targetBlinkL = Math.min(1, Math.max(0, (eL - 0.08) * 1.45));
+          targetBlinkR = Math.min(1, Math.max(0, (eR - 0.08) * 1.45));
+
+          const dead = parseFloat(optMdead.value);
+          const cleanJaw = jaw < dead ? 0 : (jaw - dead) / (1 - dead);
+          targetMouthOpen = Math.min(1, cleanJaw * 1.65 + funnel * 0.45);
+          targetMouthWide = Math.max(-0.8, Math.min(0.9, (smL + smR) * 0.65 - puck * 0.85));
+
+          targetBrowL = bUp * 0.8 - bDownL * 0.9;
+          targetBrowR = bUp * 0.8 - bDownR * 0.9;
+
+          mEyeLEl.style.width = (targetBlinkL * 100).toFixed(0) + "%";
+          mEyeREl.style.width = (targetBlinkR * 100).toFixed(0) + "%";
+          mMouthYEl.style.width = (targetMouthOpen * 100).toFixed(0) + "%";
+          mMouthXEl.style.width = (Math.abs(targetMouthWide) * 100).toFixed(0) + "%";
         }
       }
+
       const lerp = (a, b, t) => a + (b - a) * t;
-      curYaw = lerp(curYaw, targetYaw, 0.25);
-      curPitch = lerp(curPitch, targetPitch, 0.25);
-      curRoll = lerp(curRoll, targetRoll, 0.25);
-      curBlinkL = lerp(curBlinkL, targetBlinkL, 0.45);
-      curBlinkR = lerp(curBlinkR, targetBlinkR, 0.45);
-      curMouthOpen = lerp(curMouthOpen, targetMouth, 0.35);
+      curYaw = lerp(curYaw, targetYaw, 0.28);
+      curPitch = lerp(curPitch, targetPitch, 0.28);
+      curRoll = lerp(curRoll, targetRoll, 0.28);
+      curBlinkL = lerp(curBlinkL, targetBlinkL, 0.55);
+      curBlinkR = lerp(curBlinkR, targetBlinkR, 0.55);
+      curMouthOpen = lerp(curMouthOpen, targetMouthOpen, 0.45);
+      curMouthWide = lerp(curMouthWide, targetMouthWide, 0.35);
+      curBrowL = lerp(curBrowL, targetBrowL, 0.30);
+      curBrowR = lerp(curBrowR, targetBrowR, 0.30);
 
       requestAnimationFrame(trackLoop);
     }
-
     createInitialCharacterTexture();
     requestAnimationFrame(renderGL);
 
